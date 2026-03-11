@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  firstName    String?
+  lastName     String?
+  email        String?       @unique
+  phoneNumber  String?       @unique
+  pinCode      String?
+  balance      Float         @default(0)
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+  orders       Order[]
+  status       Status        @default(active)
+}
+
+model Transaction {
+  id              String          @id @default(uuid())
+  amount          Float
+  date            DateTime        @default(now())
+  transactionType TransactionType
+  status          Status          @default(pending)
+  userId          String
+  user            User            @relation(fields: [userId], references: [id])
+}
+
+model OTP {
+  id          String   @id @default(uuid())
+  phoneNumber String
+  code        String
+  expiresAt   DateTime
+}
+
+model Product {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  createdAt   DateTime   @default(now())
+  cartItems   CartItem[]
+  status      Status     @default(active)
+}
+
+model Order {
+  id          String     @id @default(uuid())
+  userId      String
+  totalAmount Float
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id])
+  cartItems   CartItem[]
+  status      Status     @default(pending)
+}
+
+model CartItem {
+  id        String  @id @default(uuid())
+  quantity  Int
+  productId String
+  orderId   String
+  product   Product @relation(fields: [productId], references: [id])
+  order     Order   @relation(fields: [orderId], references: [id])
+}
+
+enum TransactionType {
+  recharge
+  paiement
+}
+
+enum Status {
+  pending
+  confirmed
+  delivered
+  canceled
+  active
+  inactive
+}
