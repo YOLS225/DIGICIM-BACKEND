@@ -1,21 +1,30 @@
-import { $Enums } from '../../../../generated/prisma';
-import Status = $Enums.Status;
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreateUserDto {
-  id?: string;
-  @ApiProperty({ example: 'string' })
+  @ApiProperty({ example: 'Jean' })
+  @IsOptional()
+  @IsString()
   firstName?: string;
-  @ApiProperty({ example: 'string' })
+
+  @ApiProperty({ example: 'Dupont' })
+  @IsOptional()
+  @IsString()
   lastName?: string;
-  @ApiProperty({ example: 'string' })
+
+  @ApiProperty({ example: 'jean.dupont@example.com' })
+  @IsOptional()
+  @IsEmail()
   email?: string;
-  @ApiProperty({ example: 'string' })
-  phoneNumber?: string;
-  @ApiProperty({ example: 'string' })
-  pinCode?: string;
-  @ApiProperty({ example: 0 })
-  balance?: number;
-  createdAt?: Date;
-  status?: Status;
+
+  @ApiProperty({ example: '+2250700000000' })
+  @IsNotEmpty()
+  @IsString()
+  phoneNumber: string;
+
+  @ApiProperty({ example: '1234' })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(4)
+  pinCode: string;
 }

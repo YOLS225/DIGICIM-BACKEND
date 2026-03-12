@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { OtpModule } from './business_logic/otp/otp.module';
 import { OrderModule } from './business_logic/order/order.module';
 import { AuthModule } from './business_logic/auth/auth.module';
+import { ProductModule } from './business_logic/product/product.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
 import { ConfigModule } from '@nestjs/config';
@@ -17,6 +18,7 @@ import { ConfigModule } from '@nestjs/config';
     OtpModule,
     OrderModule,
     AuthModule,
+    ProductModule,
     PrismaModule,
     ConfigModule.forRoot({ isGlobal: true }),
   ],

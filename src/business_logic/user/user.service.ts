@@ -3,6 +3,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { failAction, successAction } from '../../tools/action.dto';
+import { paginate } from '../../tools/pagination.dto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UserService {
@@ -27,20 +29,25 @@ export class UserService {
         );
       }
 
+      const hashedPin = createUserDto.pinCode
+        ? await bcrypt.hash(createUserDto.pinCode, 10)
+        : undefined;
+
       const createdUser = await this.prisma.user.create({
         data: {
           firstName: createUserDto.firstName,
           lastName: createUserDto.lastName,
           email: createUserDto.email,
           phoneNumber: createUserDto.phoneNumber,
-          pinCode: createUserDto.pinCode,
-          balance: createUserDto.balance ?? 0,
-          status: createUserDto.status ?? 'active',
+          pinCode: hashedPin,
+          balance: 0,
+          status: 'active',
         },
       });
 
       if (createdUser) {
-        return successAction(createdUser, true, 'User:Created successfuly !');
+        const { pinCode: _, ...userWithoutPin } = createdUser;
+        return successAction(userWithoutPin, true, 'User:Created successfuly !');
       }
       return failAction(null, false, 'Error during user creation !');
     } catch (e) {
@@ -49,20 +56,20 @@ export class UserService {
     }
   }
 
-  async findAll() {
-    return successAction(
-      await this.prisma.user.findMany(),
-      true,
-      'User:find successfuly !',
-    );
+  async findAll(page?: number, limit?: number) {
+    const { take, skip } = paginate(page, limit);
+    const [data, total] = await Promise.all([
+      this.prisma.user.findMany({ omit: { pinCode: true }, take, skip }),
+      this.prisma.user.count(),
+    ]);
+    return successAction({ data, total, page: page ?? 1, limit: take }, true, 'User:find successfuly !');
   }
 
   async findById(id: string) {
     return successAction(
       await this.prisma.user.findUnique({
-        where: {
-          id: id,
-        },
+        where: { id },
+        omit: { pinCode: true },
       }),
       true,
       'User:find successfuly !',
@@ -73,6 +80,10 @@ export class UserService {
     const recoveredUser = await this.findById(id);
     if (recoveredUser) {
       try {
+        const hashedPin = updateUserDto.pinCode
+          ? await bcrypt.hash(updateUserDto.pinCode, 10)
+          : undefined;
+
         const userUpdated = await this.prisma.user.update({
           where: {
             id: id,
@@ -82,13 +93,12 @@ export class UserService {
             lastName: updateUserDto.lastName,
             email: updateUserDto.email,
             phoneNumber: updateUserDto.phoneNumber,
-            pinCode: updateUserDto.pinCode,
-            balance: updateUserDto.balance,
-            status: updateUserDto.status,
+            pinCode: hashedPin,
           },
         });
         if (userUpdated) {
-          return successAction(userUpdated, true, 'User:updated successfuly !');
+          const { pinCode: _, ...userWithoutPin } = userUpdated;
+          return successAction(userWithoutPin, true, 'User:updated successfuly !');
         } else {
           return failAction(null, false, 'Error during the action !');
         }
@@ -122,5 +132,15 @@ export class UserService {
       }
     }
     return `User not found with id: ${id}`;
+  }
+
+  async hardDeleteUser(id: string) {
+    try {
+      await this.prisma.user.delete({ where: { id } });
+      return successAction(null, true, 'User:permanently deleted !');
+    } catch (e) {
+      console.error(e);
+      return failAction(null, false, 'Error during user deletion !');
+    }
   }
 }
