@@ -7,8 +7,8 @@ export class LoginDTO {
   @IsNotEmpty()
   phoneNumber: string;
 
-  @ApiProperty({ example: '1234' })
+  @ApiProperty({ example: 'monMotDePasse123' })
   @IsString()
   @IsNotEmpty()
-  pinCode: string;
+  password: string;
 }

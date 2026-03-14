@@ -13,6 +13,7 @@ import {
 import { UserService } from '../../business_logic/user/user.service';
 import { CreateUserDto } from '../../business_logic/user/dto/create-user.dto';
 import { UpdateUserDto } from '../../business_logic/user/dto/update-user.dto';
+import { UpdateMeDto } from '../../business_logic/user/dto/update-me.dto';
 import { ApiBody, ApiOperation, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { CurrentUser } from '../../decorators/current-user.decorator';
@@ -23,6 +24,23 @@ import { PaginationDto } from '../../tools/pagination.dto';
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get my profile with stats' })
+  async findMe(@CurrentUser() user: JwtPayload) {
+    return this.userService.findMe(user.sub);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update my profile' })
+  @ApiBody({ type: UpdateMeDto })
+  async updateMe(@CurrentUser() user: JwtPayload, @Body() dto: UpdateMeDto) {
+    return this.userService.updateMe(user.sub, dto);
+  }
 
   @Post()
   @ApiBody({ type: CreateUserDto })
@@ -57,7 +75,8 @@ export class UserController {
     @Body() updateUserDto: UpdateUserDto,
     @CurrentUser() currentUser: JwtPayload,
   ) {
-    if (currentUser.sub !== id) throw new ForbiddenException('You can only update your own account');
+    if (currentUser.sub !== id)
+      throw new ForbiddenException('You can only update your own account');
     return await this.userService.updateUser(id, updateUserDto);
   }
 
@@ -65,8 +84,12 @@ export class UserController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Deactivate User (soft delete)' })
-  async deleteUser(@Param('id') id: string, @CurrentUser() currentUser: JwtPayload) {
-    if (currentUser.sub !== id) throw new ForbiddenException('You can only deactivate your own account');
+  async deleteUser(
+    @Param('id') id: string,
+    @CurrentUser() currentUser: JwtPayload,
+  ) {
+    if (currentUser.sub !== id)
+      throw new ForbiddenException('You can only deactivate your own account');
     return await this.userService.deleteUser(id);
   }
 
@@ -74,8 +97,12 @@ export class UserController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Permanently delete User (hard delete)' })
-  async hardDeleteUser(@Param('id') id: string, @CurrentUser() currentUser: JwtPayload) {
-    if (currentUser.sub !== id) throw new ForbiddenException('You can only delete your own account');
+  async hardDeleteUser(
+    @Param('id') id: string,
+    @CurrentUser() currentUser: JwtPayload,
+  ) {
+    if (currentUser.sub !== id)
+      throw new ForbiddenException('You can only delete your own account');
     return await this.userService.hardDeleteUser(id);
   }
 }

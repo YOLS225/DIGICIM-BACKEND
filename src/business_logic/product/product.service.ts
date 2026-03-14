@@ -15,7 +15,12 @@ export class ProductService {
         data: {
           name: createProductDto.name,
           description: createProductDto.description,
+          category: createProductDto.category ?? 'cement',
+          unit: createProductDto.unit ?? 'T',
           price: createProductDto.price,
+          imageUrl: createProductDto.imageUrl,
+          stock: createProductDto.stock ?? 0,
+          siteId: createProductDto.siteId,
           status: 'active',
         },
       });
@@ -26,11 +31,20 @@ export class ProductService {
     }
   }
 
-  async findAll(page?: number, limit?: number) {
+  async findAll(
+    filters?: { siteId?: string; category?: string; search?: string },
+    page?: number,
+    limit?: number,
+  ) {
     const { take, skip } = paginate(page, limit);
+    const where: any = { status: 'active' };
+    if (filters?.siteId) where.siteId = filters.siteId;
+    if (filters?.category) where.category = filters.category;
+    if (filters?.search) where.name = { contains: filters.search, mode: 'insensitive' };
+
     const [data, total] = await Promise.all([
-      this.prisma.product.findMany({ where: { status: 'active' }, take, skip }),
-      this.prisma.product.count({ where: { status: 'active' } }),
+      this.prisma.product.findMany({ where, take, skip, orderBy: { name: 'asc' } }),
+      this.prisma.product.count({ where }),
     ]);
     return successAction({ data, total, page: page ?? 1, limit: take }, true, 'Product:find successfully !');
   }

@@ -12,7 +12,7 @@ import {
 import { ProductService } from '../../business_logic/product/product.service';
 import { CreateProductDto } from '../../business_logic/product/dto/create-product.dto';
 import { UpdateProductDto } from '../../business_logic/product/dto/update-product.dto';
-import { ApiBody, ApiOperation, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { PaginationDto } from '../../tools/pagination.dto';
 
@@ -31,9 +31,17 @@ export class ProductController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all active products' })
-  async findAll(@Query() pagination: PaginationDto) {
-    return await this.productService.findAll(pagination.page, pagination.limit);
+  @ApiOperation({ summary: 'Get all active products with optional filters' })
+  @ApiQuery({ name: 'siteId', required: false })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'search', required: false })
+  async findAll(
+    @Query('siteId') siteId?: string,
+    @Query('category') category?: string,
+    @Query('search') search?: string,
+    @Query() pagination?: PaginationDto,
+  ) {
+    return await this.productService.findAll({ siteId, category, search }, pagination?.page, pagination?.limit);
   }
 
   @Get(':id')

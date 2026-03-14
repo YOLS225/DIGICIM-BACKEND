@@ -5,5 +5,5 @@ export class RefreshDto {
   @ApiProperty({ example: 'eyJhbGci...' })
   @IsString()
   @IsNotEmpty()
-  refresh_token: string;
+  refreshToken: string;
 }

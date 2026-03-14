@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateMeDto } from './dto/update-me.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { failAction, successAction } from '../../tools/action.dto';
 import { paginate } from '../../tools/pagination.dto';
@@ -142,5 +143,41 @@ export class UserService {
       console.error(e);
       return failAction(null, false, 'Error during user deletion !');
     }
+  }
+
+  async findMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      omit: { pinCode: true, password: true },
+    });
+    if (!user) return failAction(null, false, 'User not found');
+
+    const [totalOrders, spentAgg] = await Promise.all([
+      this.prisma.order.count({ where: { userId } }),
+      this.prisma.order.aggregate({
+        where: { userId, status: { notIn: ['canceled', 'cancelled'] } },
+        _sum: { totalAmount: true },
+      }),
+    ]);
+
+    return successAction(
+      { ...user, totalOrders, totalSpent: spentAgg._sum.totalAmount ?? 0 },
+      true,
+      'Profile retrieved.',
+    );
+  }
+
+  async updateMe(userId: string, dto: UpdateMeDto) {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: dto.email,
+        avatar: dto.avatar,
+      },
+      omit: { pinCode: true, password: true },
+    });
+    return successAction(updated, true, 'Profile updated.');
   }
 }

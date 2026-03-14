@@ -123,14 +123,21 @@ exports.Prisma.UserScalarFieldEnum = {
   lastName: 'lastName',
   email: 'email',
   phoneNumber: 'phoneNumber',
+  password: 'password',
   pinCode: 'pinCode',
+  avatar: 'avatar',
   balance: 'balance',
-  createdAt: 'createdAt',
-  status: 'status'
+  status: 'status',
+  loginAttempts: 'loginAttempts',
+  lockedUntil: 'lockedUntil',
+  pinAttempts: 'pinAttempts',
+  pinLockedUntil: 'pinLockedUntil',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.TransactionScalarFieldEnum = {
   id: 'id',
+  label: 'label',
   amount: 'amount',
   date: 'date',
   transactionType: 'transactionType',
@@ -145,26 +152,53 @@ exports.Prisma.OTPScalarFieldEnum = {
   expiresAt: 'expiresAt'
 };
 
+exports.Prisma.SiteScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  city: 'city',
+  district: 'district',
+  address: 'address',
+  phone: 'phone',
+  openingHours: 'openingHours',
+  available: 'available',
+  imageUrl: 'imageUrl',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.ProductScalarFieldEnum = {
   id: 'id',
   name: 'name',
   description: 'description',
+  category: 'category',
+  unit: 'unit',
   price: 'price',
+  imageUrl: 'imageUrl',
+  stock: 'stock',
+  siteId: 'siteId',
   createdAt: 'createdAt',
   status: 'status'
 };
 
 exports.Prisma.OrderScalarFieldEnum = {
   id: 'id',
+  reference: 'reference',
   userId: 'userId',
+  siteId: 'siteId',
   totalAmount: 'totalAmount',
-  createdAt: 'createdAt',
-  status: 'status'
+  deliveryFee: 'deliveryFee',
+  deliveryAddress: 'deliveryAddress',
+  notes: 'notes',
+  estimatedDelivery: 'estimatedDelivery',
+  tracking: 'tracking',
+  cancelReason: 'cancelReason',
+  status: 'status',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.CartItemScalarFieldEnum = {
   id: 'id',
   quantity: 'quantity',
+  unitPrice: 'unitPrice',
   productId: 'productId',
   orderId: 'orderId'
 };
@@ -172,6 +206,11 @@ exports.Prisma.CartItemScalarFieldEnum = {
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
+};
+
+exports.Prisma.NullableJsonNullValueInput = {
+  DbNull: Prisma.DbNull,
+  JsonNull: Prisma.JsonNull
 };
 
 exports.Prisma.QueryMode = {
@@ -183,13 +222,23 @@ exports.Prisma.NullsOrder = {
   first: 'first',
   last: 'last'
 };
+
+exports.Prisma.JsonNullValueFilter = {
+  DbNull: Prisma.DbNull,
+  JsonNull: Prisma.JsonNull,
+  AnyNull: Prisma.AnyNull
+};
 exports.Status = exports.$Enums.Status = {
   pending: 'pending',
   confirmed: 'confirmed',
+  processing: 'processing',
+  shipped: 'shipped',
   delivered: 'delivered',
   canceled: 'canceled',
+  cancelled: 'cancelled',
   active: 'active',
-  inactive: 'inactive'
+  inactive: 'inactive',
+  pending_verification: 'pending_verification'
 };
 
 exports.TransactionType = exports.$Enums.TransactionType = {
@@ -201,6 +250,7 @@ exports.Prisma.ModelName = {
   User: 'User',
   Transaction: 'Transaction',
   OTP: 'OTP',
+  Site: 'Site',
   Product: 'Product',
   Order: 'Order',
   CartItem: 'CartItem'

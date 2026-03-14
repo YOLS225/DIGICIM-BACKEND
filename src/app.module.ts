@@ -7,6 +7,8 @@ import { OtpModule } from './business_logic/otp/otp.module';
 import { OrderModule } from './business_logic/order/order.module';
 import { AuthModule } from './business_logic/auth/auth.module';
 import { ProductModule } from './business_logic/product/product.module';
+import { WalletModule } from './business_logic/wallet/wallet.module';
+import { SiteModule } from './business_logic/site/site.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
 import { ConfigModule } from '@nestjs/config';
@@ -19,6 +21,8 @@ import { ConfigModule } from '@nestjs/config';
     OrderModule,
     AuthModule,
     ProductModule,
+    WalletModule,
+    SiteModule,
     PrismaModule,
     ConfigModule.forRoot({ isGlobal: true }),
   ],

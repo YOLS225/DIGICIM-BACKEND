@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
+import { CancelOrderDto } from './dto/cancel-order.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { failAction, successAction } from '../../tools/action.dto';
 import { paginate } from '../../tools/pagination.dto';
@@ -9,9 +10,15 @@ import { paginate } from '../../tools/pagination.dto';
 export class OrderService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(createOrderDto: CreateOrderDto) {
+  private generateReference(): string {
+    const year = new Date().getFullYear();
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `CMD-${year}-${rand}`;
+  }
+
+  async create(userId: string, createOrderDto: CreateOrderDto) {
     try {
-      const { userId, items } = createOrderDto;
+      const { items, siteId, deliveryAddress, notes } = createOrderDto;
 
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (!user) return failAction(null, false, 'User not found !');
@@ -33,24 +40,47 @@ export class OrderService {
         return failAction(null, false, 'Insufficient balance !');
       }
 
+      const reference = this.generateReference();
+      const tracking = {
+        steps: [{ status: 'pending', label: 'Commande reçue', date: new Date().toISOString() }],
+      };
+
       const [order] = await this.prisma.$transaction([
         this.prisma.order.create({
           data: {
             userId,
+            reference,
+            siteId,
             totalAmount,
+            deliveryAddress,
+            notes,
             status: 'pending',
+            tracking,
             cartItems: {
-              create: items.map((item) => ({
-                productId: item.productId,
-                quantity: item.quantity,
-              })),
+              create: items.map((item) => {
+                const product = products.find((p) => p.id === item.productId);
+                return {
+                  productId: item.productId,
+                  quantity: item.quantity,
+                  unitPrice: product?.price ?? 0,
+                };
+              }),
             },
           },
-          include: { cartItems: { include: { product: true } } },
+          include: { cartItems: { include: { product: true } }, site: true },
         }),
         this.prisma.user.update({
           where: { id: userId },
           data: { balance: { decrement: totalAmount } },
+        }),
+        this.prisma.transaction.create({
+          data: {
+            amount: totalAmount,
+            label: `Commande ${reference}`,
+            transactionType: 'paiement',
+            status: 'active',
+            userId,
+          },
         }),
       ]);
 
@@ -61,29 +91,36 @@ export class OrderService {
     }
   }
 
-  async findAll(page?: number, limit?: number) {
+  async findAll(status?: string, page?: number, limit?: number) {
     const { take, skip } = paginate(page, limit);
+    const where: any = {};
+    if (status) where.status = status;
     const [data, total] = await Promise.all([
       this.prisma.order.findMany({
-        take, skip,
-        include: { cartItems: { include: { product: true } } },
+        where,
+        take,
+        skip,
+        include: { cartItems: { include: { product: true } }, site: true },
         orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.order.count(),
+      this.prisma.order.count({ where }),
     ]);
     return successAction({ data, total, page: page ?? 1, limit: take }, true, 'Order:find successfully !');
   }
 
-  async findByUserId(userId: string, page?: number, limit?: number) {
+  async findByUserId(userId: string, status?: string, page?: number, limit?: number) {
     const { take, skip } = paginate(page, limit);
+    const where: any = { userId };
+    if (status) where.status = status;
     const [data, total] = await Promise.all([
       this.prisma.order.findMany({
-        where: { userId },
-        take, skip,
-        include: { cartItems: { include: { product: true } } },
+        where,
+        take,
+        skip,
+        include: { cartItems: { include: { product: true } }, site: true },
         orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.order.count({ where: { userId } }),
+      this.prisma.order.count({ where }),
     ]);
     return successAction({ data, total, page: page ?? 1, limit: take }, true, 'Order:find successfully !');
   }
@@ -91,7 +128,7 @@ export class OrderService {
   async findById(id: string) {
     const order = await this.prisma.order.findUnique({
       where: { id },
-      include: { cartItems: { include: { product: true } } },
+      include: { cartItems: { include: { product: true } }, site: true },
     });
     if (!order) return failAction(null, false, 'Order not found !');
     return successAction(order, true, 'Order:find successfully !');
@@ -102,7 +139,7 @@ export class OrderService {
       const order = await this.prisma.order.findUnique({ where: { id } });
       if (!order) return failAction(null, false, 'Order not found !');
 
-      if (order.status === 'canceled' || order.status === 'delivered') {
+      if (order.status === 'canceled' || order.status === 'cancelled' || order.status === 'delivered') {
         return failAction(null, false, `Cannot update an order with status "${order.status}"`);
       }
 
@@ -128,6 +165,32 @@ export class OrderService {
       console.error(e);
       return failAction(null, false, 'Error during order update !');
     }
+  }
+
+  async cancel(id: string, userId: string, dto: CancelOrderDto) {
+    const order = await this.prisma.order.findUnique({ where: { id } });
+    if (!order) return failAction(null, false, 'Order not found');
+    if (order.userId !== userId) return failAction(null, false, 'Forbidden');
+    if (order.status === 'canceled' || order.status === 'cancelled') {
+      return failAction(null, false, 'Order already cancelled');
+    }
+    if (order.status === 'delivered') {
+      return failAction(null, false, 'Cannot cancel a delivered order');
+    }
+
+    const [updatedOrder] = await this.prisma.$transaction([
+      this.prisma.order.update({
+        where: { id },
+        data: { status: 'canceled', cancelReason: dto.reason },
+        include: { cartItems: { include: { product: true } }, site: true },
+      }),
+      this.prisma.user.update({
+        where: { id: order.userId },
+        data: { balance: { increment: order.totalAmount } },
+      }),
+    ]);
+
+    return successAction(updatedOrder, true, 'Order cancelled. Balance refunded.');
   }
 
   async remove(id: string) {
